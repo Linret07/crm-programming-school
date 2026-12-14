@@ -16,7 +16,7 @@ import java.util.List;
 @Document(collection = "orders")
 public class Order {
     @Id
-    private Long id;
+    private String id;
 
     private String name;
     private String surname;
