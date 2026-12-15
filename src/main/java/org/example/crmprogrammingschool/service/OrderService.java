@@ -2,8 +2,11 @@ package org.example.crmprogrammingschool.service;
 
 import lombok.RequiredArgsConstructor;
 import org.example.crmprogrammingschool.dto.OrderFilterRequest;
+import org.example.crmprogrammingschool.dto.OrderUpdateRequest;
+import org.example.crmprogrammingschool.model.Comment;
 import org.example.crmprogrammingschool.model.Order;
 import org.example.crmprogrammingschool.model.User;
+import org.example.crmprogrammingschool.repository.OrderRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -11,9 +14,12 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -23,18 +29,17 @@ import java.util.regex.Pattern;
 public class OrderService {
 
     private final MongoTemplate mongoTemplate;
+    private final OrderRepository orderRepository;
     private static final int PAGE_SIZE = 25;
 
     public Page<Order> getOrders(OrderFilterRequest filter, User currentUser) {
         List<Criteria> criteriaList = new ArrayList<>();
 
-        // Текстові поля (пошук за частковим збігом, case-insensitive)
         addRegexCriteria(criteriaList, "name", filter.getName());
         addRegexCriteria(criteriaList, "surname", filter.getSurname());
         addRegexCriteria(criteriaList, "email", filter.getEmail());
         addRegexCriteria(criteriaList, "phone", filter.getPhone());
 
-        // Точні фільтри
         if (filter.getAge() != null) {
             criteriaList.add(Criteria.where("age").is(filter.getAge()));
         }
@@ -44,7 +49,6 @@ public class OrderService {
         addExactCriteria(criteriaList, "status", filter.getStatus());
         addExactCriteria(criteriaList, "group", filter.getGroup());
 
-        // Фільтрація за датою створення (рядок ISO формату YYYY-MM-DD...)
         if (StringUtils.hasText(filter.getStartDate()) || StringUtils.hasText(filter.getEndDate())) {
             Criteria dateCriteria = Criteria.where("created_at");
             if (StringUtils.hasText(filter.getStartDate())) {
@@ -56,7 +60,6 @@ public class OrderService {
             criteriaList.add(dateCriteria);
         }
 
-        // Фільтр "Мої заявки"
         if (Boolean.TRUE.equals(filter.getMy()) && currentUser != null) {
             criteriaList.add(Criteria.where("manager").is(currentUser.getEmail()));
         }
@@ -68,7 +71,6 @@ public class OrderService {
 
         long total = mongoTemplate.count(query, Order.class);
 
-        // Налаштування сортування (наприклад: "-id" -> DESC по id, "name" -> ASC по name)
         Sort sort = parseSort(filter.getSort());
         int pageIndex = Math.max(0, filter.getPage() - 1);
         PageRequest pageRequest = PageRequest.of(pageIndex, PAGE_SIZE, sort);
@@ -77,6 +79,65 @@ public class OrderService {
         List<Order> orders = mongoTemplate.find(query, Order.class);
 
         return new PageImpl<>(orders, pageRequest, total);
+    }
+
+    public Order addComment(String orderId, String text, User currentUser) {
+        Order order = getOrderAndCheckAccess(orderId, currentUser);
+
+        if (order.getComments() == null) {
+            order.setComments(new ArrayList<>());
+        }
+
+        String authorName = currentUser.getName() + " " + currentUser.getSurname();
+        order.getComments().add(new Comment(text.trim(), authorName, LocalDateTime.now()));
+
+        if (order.getManager() == null) {
+            order.setManager(currentUser.getEmail());
+        }
+        if (!StringUtils.hasText(order.getStatus()) || "New".equalsIgnoreCase(order.getStatus())) {
+            order.setStatus("In work");
+        }
+
+        return orderRepository.save(order);
+    }
+
+    public Order updateOrder(String orderId, OrderUpdateRequest req, User currentUser) {
+        Order order = getOrderAndCheckAccess(orderId, currentUser);
+
+        if (req.getName() != null) order.setName(req.getName().trim());
+        if (req.getSurname() != null) order.setSurname(req.getSurname().trim());
+        if (req.getEmail() != null) order.setEmail(req.getEmail().trim());
+        if (req.getPhone() != null) order.setPhone(req.getPhone().trim());
+        if (req.getAge() != null) order.setAge(req.getAge());
+        if (req.getCourse() != null) order.setCourse(req.getCourse());
+        if (req.getCourseFormat() != null) order.setCourseFormat(req.getCourseFormat());
+        if (req.getCourseType() != null) order.setCourseType(req.getCourseType());
+        if (req.getSum() != null) order.setSum(req.getSum());
+        if (req.getAlreadyPaid() != null) order.setAlreadyPaid(req.getAlreadyPaid());
+        if (req.getGroup() != null) order.setGroup(req.getGroup());
+
+        if (req.getStatus() != null) {
+            order.setStatus(req.getStatus());
+            if ("New".equalsIgnoreCase(req.getStatus())) {
+                order.setManager(null);
+            } else if (order.getManager() == null) {
+                order.setManager(currentUser.getEmail());
+            }
+        } else if (order.getManager() == null) {
+            order.setManager(currentUser.getEmail());
+        }
+
+        return orderRepository.save(order);
+    }
+
+    private Order getOrderAndCheckAccess(String orderId, User currentUser) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Заявку не знайдено"));
+
+        if (order.getManager() != null && !order.getManager().equals(currentUser.getEmail())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ця заявка вже закріплена за іншим менеджером");
+        }
+        return order;
     }
 
     private void addRegexCriteria(List<Criteria> list, String field, String value) {
@@ -98,7 +159,6 @@ public class OrderService {
         boolean desc = sortParam.startsWith("-");
         String field = desc ? sortParam.substring(1) : sortParam;
 
-        // Мапінг camelCase параметрів фронтенду на назви полів у MongoDB
         if ("courseFormat".equals(field)) field = "course_format";
         if ("courseType".equals(field)) field = "course_type";
         if ("createdAt".equals(field)) field = "created_at";
