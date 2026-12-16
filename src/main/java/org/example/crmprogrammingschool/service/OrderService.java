@@ -4,8 +4,10 @@ import lombok.RequiredArgsConstructor;
 import org.example.crmprogrammingschool.dto.OrderFilterRequest;
 import org.example.crmprogrammingschool.dto.OrderUpdateRequest;
 import org.example.crmprogrammingschool.model.Comment;
+import org.example.crmprogrammingschool.model.Group;
 import org.example.crmprogrammingschool.model.Order;
 import org.example.crmprogrammingschool.model.User;
+import org.example.crmprogrammingschool.repository.GroupRepository;
 import org.example.crmprogrammingschool.repository.OrderRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -30,9 +32,30 @@ public class OrderService {
 
     private final MongoTemplate mongoTemplate;
     private final OrderRepository orderRepository;
+    private final GroupRepository groupRepository;
     private static final int PAGE_SIZE = 25;
 
     public Page<Order> getOrders(OrderFilterRequest filter, User currentUser) {
+        Query query = buildFilterQuery(filter, currentUser);
+        long total = mongoTemplate.count(query, Order.class);
+
+        Sort sort = parseSort(filter.getSort());
+        int pageIndex = Math.max(0, filter.getPage() - 1);
+        PageRequest pageRequest = PageRequest.of(pageIndex, PAGE_SIZE, sort);
+
+        query.with(pageRequest);
+        List<Order> orders = mongoTemplate.find(query, Order.class);
+
+        return new PageImpl<>(orders, pageRequest, total);
+    }
+
+    public List<Order> getAllFilteredOrders(OrderFilterRequest filter, User currentUser) {
+        Query query = buildFilterQuery(filter, currentUser);
+        query.with(parseSort(filter.getSort()));
+        return mongoTemplate.find(query, Order.class);
+    }
+
+    private Query buildFilterQuery(OrderFilterRequest filter, User currentUser) {
         List<Criteria> criteriaList = new ArrayList<>();
 
         addRegexCriteria(criteriaList, "name", filter.getName());
@@ -68,17 +91,7 @@ public class OrderService {
         if (!criteriaList.isEmpty()) {
             query.addCriteria(new Criteria().andOperator(criteriaList.toArray(new Criteria[0])));
         }
-
-        long total = mongoTemplate.count(query, Order.class);
-
-        Sort sort = parseSort(filter.getSort());
-        int pageIndex = Math.max(0, filter.getPage() - 1);
-        PageRequest pageRequest = PageRequest.of(pageIndex, PAGE_SIZE, sort);
-
-        query.with(pageRequest);
-        List<Order> orders = mongoTemplate.find(query, Order.class);
-
-        return new PageImpl<>(orders, pageRequest, total);
+        return query;
     }
 
     public Order addComment(String orderId, String text, User currentUser) {
@@ -114,7 +127,14 @@ public class OrderService {
         if (req.getCourseType() != null) order.setCourseType(req.getCourseType());
         if (req.getSum() != null) order.setSum(req.getSum());
         if (req.getAlreadyPaid() != null) order.setAlreadyPaid(req.getAlreadyPaid());
-        if (req.getGroup() != null) order.setGroup(req.getGroup());
+
+        if (req.getGroup() != null) {
+            String cleanGroup = req.getGroup().trim();
+            order.setGroup(cleanGroup);
+            if (StringUtils.hasText(cleanGroup) && !groupRepository.existsByNameIgnoreCase(cleanGroup)) {
+                groupRepository.save(new Group(null, cleanGroup));
+            }
+        }
 
         if (req.getStatus() != null) {
             order.setStatus(req.getStatus());

@@ -2,6 +2,7 @@ package org.example.crmprogrammingschool.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.example.crmprogrammingschool.dto.ActivateAccountRequest;
 import org.example.crmprogrammingschool.dto.AuthResponse;
 import org.example.crmprogrammingschool.dto.LoginRequest;
 import org.example.crmprogrammingschool.model.User;
@@ -69,5 +70,22 @@ public class AuthController {
                 "surname", user.getSurname(),
                 "role", user.getRole()
         ));
+    }
+
+    @PostMapping("/activate")
+    public ResponseEntity<?> activateAccount(@Valid @RequestBody ActivateAccountRequest request) {
+        User user = userRepository.findByActivationToken(request.getToken()).orElse(null);
+
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("message", "Недійсний або застарілий токен активації"));
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setActive(true);
+        user.setActivationToken(null);
+        userRepository.save(user);
+
+        return ResponseEntity.ok(Map.of("message", "Пароль успішно встановлено. Тепер ви можете увійти в систему"));
     }
 }
