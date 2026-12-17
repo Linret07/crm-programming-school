@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRM — Programming School</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ЕКРАН ВХОДУ -->
+<section id="login-view" class="auth-wrapper">
+    <div class="auth-card">
+        <h1>CRM Programming School</h1>
+        <p class="subtitle">Вхід до системи управління заявками</p>
+
+        <form id="login-form">
+            <label for="login-email">Email</label>
+            <input type="email" id="login-email" placeholder="admin@gmail.com" required>
+
+            <label for="login-password">Пароль</label>
+            <input type="password" id="login-password" placeholder="Введіть пароль" required>
+
+            <div id="login-error" class="error-msg hidden"></div>
+
+            <button type="submit" class="btn-primary">Увійти</button>
+        </form>
+
+        <p class="auth-switch">
+            Отримали токен від адміністратора?
+            <a href="#" id="go-to-activate">Активувати акаунт</a>
+        </p>
+    </div>
+</section>
+
+<!-- ЕКРАН АКТИВАЦІЇ АКАУНТУ -->
+<section id="activate-view" class="auth-wrapper hidden">
+    <div class="auth-card">
+        <h1>Активація акаунту</h1>
+        <p class="subtitle">Вставте токен від адміністратора та задайте пароль</p>
+
+        <form id="activate-form">
+            <label for="activate-token">Токен активації</label>
+            <input type="text" id="activate-token" placeholder="Вставте UUID-токен" required>
+
+            <label for="activate-password">Новий пароль (мін. 5 символів)</label>
+            <input type="password" id="activate-password" minlength="5" placeholder="Придумайте пароль" required>
+
+            <div id="activate-msg" class="error-msg hidden"></div>
+
+            <button type="submit" class="btn-primary">Встановити пароль</button>
+        </form>
+
+        <p class="auth-switch">
+            Вже маєте пароль?
+            <a href="#" id="go-to-login">Повернутися до входу</a>
+        </p>
+    </div>
+</section>
+
+<!-- ОСНОВНИЙ ІНТЕРФЕЙС CRM -->
+<section id="crm-view" class="hidden">
+    <header class="topbar">
+        <div class="logo">CRM <span>School</span></div>
+        <div class="user-bar">
+            <span id="current-user-info" class="user-info"></span>
+            <button id="btn-admin-panel" class="btn-secondary hidden">Адмін-панель</button>
+            <button id="btn-logout" class="btn-danger-outline">Вийти</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- ПАНЕЛЬ ФІЛЬТРІВ -->
+        <section class="filters-card">
+            <div class="filters-grid">
+                <input type="text" id="f-name" placeholder="Ім'я">
+                <input type="text" id="f-surname" placeholder="Прізвище">
+                <input type="text" id="f-email" placeholder="Email">
+                <input type="text" id="f-phone" placeholder="Телефон">
+                <input type="number" id="f-age" placeholder="Вік">
+
+                <select id="f-course">
+                    <option value="">Усі курси</option>
+                    <option value="FS">FS</option>
+                    <option value="QACX">QACX</option>
+                    <option value="JCX">JCX</option>
+                    <option value="JSCX">JSCX</option>
+                    <option value="FE">FE</option>
+                    <option value="PCX">PCX</option>
+                </select>
+
+                <select id="f-format">
+                    <option value="">Усі формати</option>
+                    <option value="static">static</option>
+                    <option value="online">online</option>
+                </select>
+
+                <select id="f-type">
+                    <option value="">Усі типи</option>
+                    <option value="pro">pro</option>
+                    <option value="minimal">minimal</option>
+                    <option value="vip">vip</option>
+                    <option value="incubator">incubator</option>
+                    <option value="premium">premium</option>
+                </select>
+
+                <select id="f-status">
+                    <option value="">Усі статуси</option>
+                    <option value="New">New</option>
+                    <option value="In work">In work</option>
+                    <option value="Agree">Agree</option>
+                    <option value="Disagree">Disagree</option>
+                    <option value="Dubbing">Dubbing</option>
+                </select>
+
+                <select id="f-group">
+                    <option value="">Усі групи</option>
+                </select>
+
+                <input type="date" id="f-start-date" title="Дата від">
+                <input type="date" id="f-end-date" title="Дата до">
+            </div>
+
+            <div class="filters-actions">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="f-my">
+                    Тільки мої заявки
+                </label>
+                <div class="action-buttons">
+                    <button id="btn-reset-filters" class="btn-secondary">Скинути</button>
+                    <button id="btn-export-excel" class="btn-excel">Експорт Excel</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ТАБЛИЦЯ ЗАЯВОК -->
+        <section class="table-card">
+            <div class="table-meta">
+                <span id="orders-count">Завантаження...</span>
+            </div>
+            <div class="table-scroll">
+                <table id="orders-table">
+                    <thead>
+                    <tr>
+                        <th data-sort="id">ID</th>
+                        <th data-sort="name">Ім'я</th>
+                        <th data-sort="surname">Прізвище</th>
+                        <th data-sort="email">Email</th>
+                        <th data-sort="phone">Телефон</th>
+                        <th data-sort="age">Вік</th>
+                        <th data-sort="course">Курс</th>
+                        <th data-sort="courseFormat">Формат</th>
+                        <th data-sort="courseType">Тип</th>
+                        <th data-sort="status">Статус</th>
+                        <th data-sort="sum">Сума</th>
+                        <th data-sort="alreadyPaid">Сплачено</th>
+                        <th data-sort="group">Група</th>
+                        <th data-sort="createdAt">Створено</th>
+                        <th>Менеджер</th>
+                    </tr>
+                    </thead>
+                    <tbody id="orders-tbody"></tbody>
+                </table>
+            </div>
+
+            <!-- ПАГІНАЦІЯ З ТРЬОМА КРАПКАМИ -->
+            <div id="pagination" class="pagination"></div>
+        </section>
+    </main>
+</section>
+
+<script src="api.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
