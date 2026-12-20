@@ -64,12 +64,14 @@
         <div class="logo">CRM <span>School</span></div>
         <div class="user-bar">
             <span id="current-user-info" class="user-info"></span>
+            <button id="btn-back-orders" class="btn-secondary hidden">До заявок</button>
             <button id="btn-admin-panel" class="btn-secondary hidden">Адмін-панель</button>
             <button id="btn-logout" class="btn-danger-outline">Вийти</button>
         </div>
     </header>
 
-    <main class="container">
+    <!-- СТОРІНКА ЗАЯВОК -->
+    <main id="orders-page" class="container">
         <!-- ПАНЕЛЬ ФІЛЬТРІВ -->
         <section class="filters-card">
             <div class="filters-grid">
@@ -137,6 +139,7 @@
         <section class="table-card">
             <div class="table-meta">
                 <span id="orders-count">Завантаження...</span>
+                <span class="hint">Натисніть на рядок, щоб відкрити коментарі та редагування</span>
             </div>
             <div class="table-scroll">
                 <table id="orders-table">
@@ -167,7 +170,144 @@
             <div id="pagination" class="pagination"></div>
         </section>
     </main>
+
+    <!-- АДМІН-ПАНЕЛЬ -->
+    <main id="admin-page" class="container hidden">
+        <section class="admin-section">
+            <h2>Загальна статистика заявок</h2>
+            <div id="admin-total-stats" class="stats-grid"></div>
+        </section>
+
+        <section class="admin-section">
+            <div class="section-header">
+                <h2>Менеджери</h2>
+                <button id="btn-open-create-manager" class="btn-primary" style="width:auto;">+ Створити менеджера</button>
+            </div>
+            <div id="managers-list" class="managers-grid"></div>
+        </section>
+    </main>
 </section>
+
+<!-- МОДАЛЬНЕ ВІКНО РЕДАГУВАННЯ ЗАЯВКИ -->
+<div id="edit-order-modal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Редагування заявки</h2>
+            <button class="modal-close" data-close="edit-order-modal">&times;</button>
+        </div>
+        <form id="edit-order-form">
+            <input type="hidden" id="edit-order-id">
+            <div class="modal-grid">
+                <div>
+                    <label>Ім'я</label>
+                    <input type="text" id="edit-name">
+                </div>
+                <div>
+                    <label>Прізвище</label>
+                    <input type="text" id="edit-surname">
+                </div>
+                <div>
+                    <label>Email</label>
+                    <input type="email" id="edit-email">
+                </div>
+                <div>
+                    <label>Телефон</label>
+                    <input type="text" id="edit-phone">
+                </div>
+                <div>
+                    <label>Вік</label>
+                    <input type="number" id="edit-age">
+                </div>
+                <div>
+                    <label>Курс</label>
+                    <select id="edit-course">
+                        <option value="">—</option>
+                        <option value="FS">FS</option>
+                        <option value="QACX">QACX</option>
+                        <option value="JCX">JCX</option>
+                        <option value="JSCX">JSCX</option>
+                        <option value="FE">FE</option>
+                        <option value="PCX">PCX</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Формат</label>
+                    <select id="edit-format">
+                        <option value="">—</option>
+                        <option value="static">static</option>
+                        <option value="online">online</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Тип</label>
+                    <select id="edit-type">
+                        <option value="">—</option>
+                        <option value="pro">pro</option>
+                        <option value="minimal">minimal</option>
+                        <option value="vip">vip</option>
+                        <option value="incubator">incubator</option>
+                        <option value="premium">premium</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Статус</label>
+                    <select id="edit-status">
+                        <option value="New">New</option>
+                        <option value="In work">In work</option>
+                        <option value="Agree">Agree</option>
+                        <option value="Disagree">Disagree</option>
+                        <option value="Dubbing">Dubbing</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Сума</label>
+                    <input type="number" id="edit-sum">
+                </div>
+                <div>
+                    <label>Сплачено</label>
+                    <input type="number" id="edit-already-paid">
+                </div>
+                <div>
+                    <label>Група (виберіть або впишіть нову)</label>
+                    <input type="text" id="edit-group" list="groups-datalist" placeholder="Назва групи">
+                    <datalist id="groups-datalist"></datalist>
+                </div>
+            </div>
+            <div id="edit-order-error" class="error-msg hidden"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" data-close="edit-order-modal">Скасувати</button>
+                <button type="submit" class="btn-primary" style="width:auto;">Зберегти зміни</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- МОДАЛЬНЕ ВІКНО СТВОРЕННЯ МЕНЕДЖЕРА -->
+<div id="create-manager-modal" class="modal hidden">
+    <div class="modal-content" style="max-width:460px;">
+        <div class="modal-header">
+            <h2>Новий менеджер</h2>
+            <button class="modal-close" data-close="create-manager-modal">&times;</button>
+        </div>
+        <form id="create-manager-form">
+            <label>Email</label>
+            <input type="email" id="m-email" required placeholder="manager@gmail.com">
+
+            <label>Ім'я</label>
+            <input type="text" id="m-name" required placeholder="Іван">
+
+            <label>Прізвище</label>
+            <input type="text" id="m-surname" required placeholder="Петренко">
+
+            <div id="create-manager-msg" class="error-msg hidden"></div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" data-close="create-manager-modal">Закрити</button>
+                <button type="submit" class="btn-primary" style="width:auto;">Створити</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <script src="api.js"></script>
 <script src="app.js"></script>
