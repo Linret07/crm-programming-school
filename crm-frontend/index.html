@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="uk">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,218 +8,267 @@
 </head>
 <body>
 
-<!-- ЕКРАН ВХОДУ -->
+<!-- LOGIN VIEW -->
 <section id="login-view" class="auth-wrapper">
     <div class="auth-card">
-        <h1>CRM Programming School</h1>
-        <p class="subtitle">Вхід до системи управління заявками</p>
-
         <form id="login-form">
             <label for="login-email">Email</label>
-            <input type="email" id="login-email" placeholder="admin@gmail.com" required>
+            <input type="email" id="login-email" placeholder="Email" required>
 
-            <label for="login-password">Пароль</label>
-            <input type="password" id="login-password" placeholder="Введіть пароль" required>
+            <label for="login-password">Password</label>
+            <input type="password" id="login-password" placeholder="Password" required>
 
             <div id="login-error" class="error-msg hidden"></div>
 
-            <button type="submit" class="btn-primary">Увійти</button>
+            <button type="submit" class="btn-primary">LOGIN</button>
         </form>
 
         <p class="auth-switch">
-            Отримали токен від адміністратора?
-            <a href="#" id="go-to-activate">Активувати акаунт</a>
+            Have an activation token?
+            <a href="#" id="go-to-activate">Activate account</a>
         </p>
     </div>
 </section>
 
-<!-- ЕКРАН АКТИВАЦІЇ АКАУНТУ -->
+<!-- ACTIVATE VIEW -->
 <section id="activate-view" class="auth-wrapper hidden">
     <div class="auth-card">
-        <h1>Активація акаунту</h1>
-        <p class="subtitle">Вставте токен від адміністратора та задайте пароль</p>
-
         <form id="activate-form">
-            <label for="activate-token">Токен активації</label>
-            <input type="text" id="activate-token" placeholder="Вставте UUID-токен" required>
+            <input type="hidden" id="activate-token">
 
-            <label for="activate-password">Новий пароль (мін. 5 символів)</label>
-            <input type="password" id="activate-password" minlength="5" placeholder="Придумайте пароль" required>
+            <label for="activate-password">Password</label>
+            <input type="password" id="activate-password" minlength="5" placeholder="Password" required>
+
+            <label for="activate-confirm-password">Confirm Password</label>
+            <input type="password" id="activate-confirm-password" minlength="5" placeholder="Confirm Password" required>
 
             <div id="activate-msg" class="error-msg hidden"></div>
 
-            <button type="submit" class="btn-primary">Встановити пароль</button>
+            <button type="submit" class="btn-primary">ACTIVATE</button>
         </form>
 
         <p class="auth-switch">
-            Вже маєте пароль?
-            <a href="#" id="go-to-login">Повернутися до входу</a>
+            Already have a password?
+            <a href="#" id="go-to-login">Back to login</a>
         </p>
     </div>
 </section>
 
-<!-- ОСНОВНИЙ ІНТЕРФЕЙС CRM -->
+<!-- MAIN CRM INTERFACE -->
 <section id="crm-view" class="hidden">
     <header class="topbar">
-        <div class="logo">CRM <span>School</span></div>
+        <div class="logo">Logo</div>
         <div class="user-bar">
             <span id="current-user-info" class="user-info"></span>
-            <button id="btn-back-orders" class="btn-secondary hidden">До заявок</button>
-            <button id="btn-admin-panel" class="btn-secondary hidden">Адмін-панель</button>
-            <button id="btn-logout" class="btn-danger-outline">Вийти</button>
+            <button id="btn-admin-panel" class="btn-topbar-icon hidden" title="Admin Panel" aria-label="Admin Panel">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                    <path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                </svg>
+            </button>
+            <button id="btn-back-orders" class="btn-topbar-icon hidden" title="Orders" aria-label="Orders">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                    <path d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/>
+                </svg>
+            </button>
+            <button id="btn-logout" class="btn-topbar-icon" title="Logout" aria-label="Logout">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                    <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                </svg>
+            </button>
         </div>
     </header>
 
-    <!-- СТОРІНКА ЗАЯВОК -->
+    <!-- ORDERS PAGE -->
     <main id="orders-page" class="container">
-        <!-- ПАНЕЛЬ ФІЛЬТРІВ -->
+        <!-- FILTERS PANEL -->
         <section class="filters-card">
-            <div class="filters-grid">
-                <input type="text" id="f-name" placeholder="Ім'я">
-                <input type="text" id="f-surname" placeholder="Прізвище">
-                <input type="text" id="f-email" placeholder="Email">
-                <input type="text" id="f-phone" placeholder="Телефон">
-                <input type="number" id="f-age" placeholder="Вік">
+            <div class="filters-layout">
+                <div class="filters-grid">
+                    <input type="text" id="f-name" placeholder="Name">
+                    <input type="text" id="f-surname" placeholder="Surname">
+                    <input type="text" id="f-email" placeholder="Email">
+                    <input type="text" id="f-phone" placeholder="Phone">
+                    <input type="number" id="f-age" placeholder="Age">
 
-                <select id="f-course">
-                    <option value="">Усі курси</option>
-                    <option value="FS">FS</option>
-                    <option value="QACX">QACX</option>
-                    <option value="JCX">JCX</option>
-                    <option value="JSCX">JSCX</option>
-                    <option value="FE">FE</option>
-                    <option value="PCX">PCX</option>
-                </select>
+                    <select id="f-course">
+                        <option value="">all courses</option>
+                        <option value="FS">FS</option>
+                        <option value="QACX">QACX</option>
+                        <option value="JCX">JCX</option>
+                        <option value="JSCX">JSCX</option>
+                        <option value="FE">FE</option>
+                        <option value="PCX">PCX</option>
+                    </select>
 
-                <select id="f-format">
-                    <option value="">Усі формати</option>
-                    <option value="static">static</option>
-                    <option value="online">online</option>
-                </select>
+                    <select id="f-format">
+                        <option value="">all formats</option>
+                        <option value="static">static</option>
+                        <option value="online">online</option>
+                    </select>
 
-                <select id="f-type">
-                    <option value="">Усі типи</option>
-                    <option value="pro">pro</option>
-                    <option value="minimal">minimal</option>
-                    <option value="vip">vip</option>
-                    <option value="incubator">incubator</option>
-                    <option value="premium">premium</option>
-                </select>
+                    <select id="f-type">
+                        <option value="">all types</option>
+                        <option value="pro">pro</option>
+                        <option value="minimal">minimal</option>
+                        <option value="vip">vip</option>
+                        <option value="incubator">incubator</option>
+                        <option value="premium">premium</option>
+                    </select>
 
-                <select id="f-status">
-                    <option value="">Усі статуси</option>
-                    <option value="New">New</option>
-                    <option value="In work">In work</option>
-                    <option value="Agree">Agree</option>
-                    <option value="Disagree">Disagree</option>
-                    <option value="Dubbing">Dubbing</option>
-                </select>
+                    <select id="f-status">
+                        <option value="">all statuses</option>
+                        <option value="New">New</option>
+                        <option value="In work">In work</option>
+                        <option value="Agree">Agree</option>
+                        <option value="Disagree">Disagree</option>
+                        <option value="Dubbing">Dubbing</option>
+                    </select>
 
-                <select id="f-group">
-                    <option value="">Усі групи</option>
-                </select>
+                    <select id="f-group">
+                        <option value="">all groups</option>
+                    </select>
 
-                <input type="date" id="f-start-date" title="Дата від">
-                <input type="date" id="f-end-date" title="Дата до">
-            </div>
+                    <input type="date" id="f-start-date" title="Start date">
+                    <input type="date" id="f-end-date" title="End date">
+                </div>
 
-            <div class="filters-actions">
-                <label class="checkbox-label">
-                    <input type="checkbox" id="f-my">
-                    Тільки мої заявки
-                </label>
-                <div class="action-buttons">
-                    <button id="btn-reset-filters" class="btn-secondary">Скинути</button>
-                    <button id="btn-export-excel" class="btn-excel">Експорт Excel</button>
+                <div class="filters-actions">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="f-my">
+                        My
+                    </label>
+                    <button id="btn-refresh-orders" class="btn-icon btn-excel" title="Refresh list">⟳</button>
+                    <button id="btn-reset-filters" class="btn-icon btn-excel" title="Reset filters">↻</button>
+                    <button id="btn-export-excel" class="btn-icon btn-excel" title="Export Excel">XLS</button>
                 </div>
             </div>
         </section>
 
-        <!-- ТАБЛИЦЯ ЗАЯВОК -->
+        <!-- ORDERS TABLE -->
         <section class="table-card">
             <div class="table-meta">
-                <span id="orders-count">Завантаження...</span>
-                <span class="hint">Натисніть на рядок, щоб відкрити коментарі та редагування</span>
+                <span id="orders-count">Loading...</span>
+                <span class="hint">Click on a row to open comments and edit</span>
             </div>
             <div class="table-scroll">
                 <table id="orders-table">
                     <thead>
                     <tr>
-                        <th data-sort="id">ID</th>
-                        <th data-sort="name">Ім'я</th>
-                        <th data-sort="surname">Прізвище</th>
-                        <th data-sort="email">Email</th>
-                        <th data-sort="phone">Телефон</th>
-                        <th data-sort="age">Вік</th>
-                        <th data-sort="course">Курс</th>
-                        <th data-sort="courseFormat">Формат</th>
-                        <th data-sort="courseType">Тип</th>
-                        <th data-sort="status">Статус</th>
-                        <th data-sort="sum">Сума</th>
-                        <th data-sort="alreadyPaid">Сплачено</th>
-                        <th data-sort="group">Група</th>
-                        <th data-sort="createdAt">Створено</th>
-                        <th>Менеджер</th>
+                        <th data-sort="id">id</th>
+                        <th data-sort="name">name</th>
+                        <th data-sort="surname">surname</th>
+                        <th data-sort="email">email</th>
+                        <th data-sort="phone">phone</th>
+                        <th data-sort="age">age</th>
+                        <th data-sort="course">course</th>
+                        <th data-sort="courseFormat">course_format</th>
+                        <th data-sort="courseType">course_type</th>
+                        <th data-sort="status">status</th>
+                        <th data-sort="sum">sum</th>
+                        <th data-sort="alreadyPaid">alreadyPaid</th>
+                        <th data-sort="group">group</th>
+                        <th data-sort="createdAt">created_at</th>
+                        <th>manager</th>
                     </tr>
                     </thead>
                     <tbody id="orders-tbody"></tbody>
                 </table>
             </div>
 
-            <!-- ПАГІНАЦІЯ З ТРЬОМА КРАПКАМИ -->
+            <!-- PAGINATION -->
             <div id="pagination" class="pagination"></div>
         </section>
     </main>
 
-    <!-- АДМІН-ПАНЕЛЬ -->
+    <!-- ADMIN PANEL -->
     <main id="admin-page" class="container hidden">
         <section class="admin-section">
-            <h2>Загальна статистика заявок</h2>
+            <h2>Global Orders Statistics</h2>
             <div id="admin-total-stats" class="stats-grid"></div>
         </section>
 
         <section class="admin-section">
             <div class="section-header">
-                <h2>Менеджери</h2>
-                <button id="btn-open-create-manager" class="btn-primary" style="width:auto;">+ Створити менеджера</button>
+                <h2>Managers</h2>
+                <button id="btn-open-create-manager" class="btn-modal-green">CREATE</button>
             </div>
             <div id="managers-list" class="managers-grid"></div>
+            <div id="managers-pagination" class="pagination"></div>
         </section>
     </main>
 </section>
 
-<!-- МОДАЛЬНЕ ВІКНО РЕДАГУВАННЯ ЗАЯВКИ -->
+<!-- EDIT ORDER MODAL -->
 <div id="edit-order-modal" class="modal hidden">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2>Редагування заявки</h2>
-            <button class="modal-close" data-close="edit-order-modal">&times;</button>
-        </div>
+    <div class="modal-content edit-order-modal-content">
         <form id="edit-order-form">
             <input type="hidden" id="edit-order-id">
-            <div class="modal-grid">
-                <div>
-                    <label>Ім'я</label>
-                    <input type="text" id="edit-name">
+
+            <div class="edit-modal-grid">
+                <!-- Group -->
+                <div class="form-group">
+                    <label>Group</label>
+                    <div id="group-select-mode">
+                        <select id="edit-group-select">
+                            <option value="">—</option>
+                        </select>
+                        <button type="button" id="btn-show-add-group" class="btn-group-action">ADD GROUP</button>
+                    </div>
+                    <div id="group-add-mode" class="hidden">
+                        <input type="text" id="edit-group-new" placeholder="Group">
+                        <div class="group-btn-row">
+                            <button type="button" id="btn-confirm-add-group" class="btn-group-action">ADD</button>
+                            <button type="button" id="btn-back-select-group" class="btn-group-action">SELECT</button>
+                        </div>
+                    </div>
                 </div>
-                <div>
-                    <label>Прізвище</label>
-                    <input type="text" id="edit-surname">
+
+                <!-- Status -->
+                <div class="form-group">
+                    <label for="edit-status">Status</label>
+                    <select id="edit-status">
+                        <option value="">—</option>
+                        <option value="In work">In work</option>
+                        <option value="New">New</option>
+                        <option value="Agree">Agree</option>
+                        <option value="Disagree">Disagree</option>
+                        <option value="Dubbing">Dubbing</option>
+                    </select>
                 </div>
-                <div>
-                    <label>Email</label>
-                    <input type="email" id="edit-email">
+
+                <!-- Name -->
+                <div class="form-group">
+                    <label for="edit-name">Name</label>
+                    <input type="text" id="edit-name" placeholder="Name">
                 </div>
-                <div>
-                    <label>Телефон</label>
-                    <input type="text" id="edit-phone">
+
+                <!-- Sum -->
+                <div class="form-group">
+                    <label for="edit-sum">Sum</label>
+                    <input type="number" id="edit-sum" placeholder="Sum" min="0" step="1">
                 </div>
-                <div>
-                    <label>Вік</label>
-                    <input type="number" id="edit-age">
+
+                <!-- Surname -->
+                <div class="form-group">
+                    <label for="edit-surname">Surname</label>
+                    <input type="text" id="edit-surname" placeholder="Surname">
                 </div>
-                <div>
-                    <label>Курс</label>
+
+                <!-- Already paid -->
+                <div class="form-group">
+                    <label for="edit-already-paid">Already paid</label>
+                    <input type="number" id="edit-already-paid" placeholder="Already paid" min="0" step="1">
+                </div>
+
+                <!-- Email -->
+                <div class="form-group">
+                    <label for="edit-email">Email</label>
+                    <input type="email" id="edit-email" placeholder="Email">
+                </div>
+
+                <!-- Course -->
+                <div class="form-group">
+                    <label for="edit-course">Course</label>
                     <select id="edit-course">
                         <option value="">—</option>
                         <option value="FS">FS</option>
@@ -230,80 +279,75 @@
                         <option value="PCX">PCX</option>
                     </select>
                 </div>
-                <div>
-                    <label>Формат</label>
+
+                <!-- Phone -->
+                <div class="form-group">
+                    <label for="edit-phone">Phone</label>
+                    <input type="text" id="edit-phone" placeholder="Phone">
+                </div>
+
+                <!-- Course format -->
+                <div class="form-group">
+                    <label for="edit-format">Course format</label>
                     <select id="edit-format">
                         <option value="">—</option>
                         <option value="static">static</option>
                         <option value="online">online</option>
                     </select>
                 </div>
-                <div>
-                    <label>Тип</label>
+
+                <!-- Age -->
+                <div class="form-group">
+                    <label for="edit-age">Age</label>
+                    <input type="number" id="edit-age" placeholder="Age" min="0" max="120" step="1">
+                </div>
+
+                <!-- Course type -->
+                <div class="form-group">
+                    <label for="edit-type">Course type</label>
                     <select id="edit-type">
                         <option value="">—</option>
                         <option value="pro">pro</option>
                         <option value="minimal">minimal</option>
-                        <option value="vip">vip</option>
-                        <option value="incubator">incubator</option>
                         <option value="premium">premium</option>
+                        <option value="incubator">incubator</option>
+                        <option value="vip">vip</option>
                     </select>
-                </div>
-                <div>
-                    <label>Статус</label>
-                    <select id="edit-status">
-                        <option value="New">New</option>
-                        <option value="In work">In work</option>
-                        <option value="Agree">Agree</option>
-                        <option value="Disagree">Disagree</option>
-                        <option value="Dubbing">Dubbing</option>
-                    </select>
-                </div>
-                <div>
-                    <label>Сума</label>
-                    <input type="number" id="edit-sum">
-                </div>
-                <div>
-                    <label>Сплачено</label>
-                    <input type="number" id="edit-already-paid">
-                </div>
-                <div>
-                    <label>Група (виберіть або впишіть нову)</label>
-                    <input type="text" id="edit-group" list="groups-datalist" placeholder="Назва групи">
-                    <datalist id="groups-datalist"></datalist>
                 </div>
             </div>
+
             <div id="edit-order-error" class="error-msg hidden"></div>
-            <div class="modal-footer">
-                <button type="button" class="btn-secondary" data-close="edit-order-modal">Скасувати</button>
-                <button type="submit" class="btn-primary" style="width:auto;">Зберегти зміни</button>
+
+            <div class="edit-modal-footer">
+                <button type="button" class="btn-modal-green" data-close="edit-order-modal">CLOSE</button>
+                <button type="submit" class="btn-modal-green">SUBMIT</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- МОДАЛЬНЕ ВІКНО СТВОРЕННЯ МЕНЕДЖЕРА -->
+<!-- CREATE MANAGER MODAL -->
 <div id="create-manager-modal" class="modal hidden">
     <div class="modal-content" style="max-width:460px;">
         <div class="modal-header">
-            <h2>Новий менеджер</h2>
+            <h2>New Manager</h2>
             <button class="modal-close" data-close="create-manager-modal">&times;</button>
         </div>
         <form id="create-manager-form">
-            <label>Email</label>
-            <input type="email" id="m-email" required placeholder="manager@gmail.com">
+            <label for="m-email">Email</label>
+            <input type="email" id="m-email" required placeholder="Email">
 
-            <label>Ім'я</label>
-            <input type="text" id="m-name" required placeholder="Іван">
+            <label for="m-name">Name</label>
+            <input type="text" id="m-name" required placeholder="Name">
 
-            <label>Прізвище</label>
-            <input type="text" id="m-surname" required placeholder="Петренко">
+            <label for="m-surname">Surname</label>
+            <input type="text" id="m-surname" required placeholder="Surname">
 
             <div id="create-manager-msg" class="error-msg hidden"></div>
 
             <div class="modal-footer">
-                <button type="button" class="btn-secondary" data-close="create-manager-modal">Закрити</button>
-                <button type="submit" class="btn-primary" style="width:auto;">Створити</button>
+                <button type="button" class="btn-modal-green" data-close="create-manager-modal">CANCEL</button>
+                <button type="submit" class="btn-modal-green">CREATE</button>
             </div>
         </form>
     </div>

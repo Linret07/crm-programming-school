@@ -5,7 +5,71 @@ let filterTimeout = null;
 let loadedOrders = [];
 let expandedOrderId = null;
 
-// Екрани
+const FILTER_FIELD_MAP = {
+    name: 'f-name',
+    surname: 'f-surname',
+    email: 'f-email',
+    phone: 'f-phone',
+    age: 'f-age',
+    course: 'f-course',
+    courseFormat: 'f-format',
+    courseType: 'f-type',
+    status: 'f-status',
+    group: 'f-group',
+    startDate: 'f-start-date',
+    endDate: 'f-end-date'
+};
+
+function readQueryParamsFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const page = parseInt(params.get('page'), 10);
+    if (!isNaN(page) && page >= 1) {
+        currentPage = page;
+    }
+
+    const order = params.get('order') || params.get('sort');
+    if (order) {
+        currentSort = order;
+    }
+
+    Object.entries(FILTER_FIELD_MAP).forEach(([key, id]) => {
+        const el = document.getElementById(id);
+        const val = params.get(key);
+        if (el && val !== null) {
+            el.value = val;
+        }
+    });
+
+    const myCheckbox = document.getElementById('f-my');
+    if (myCheckbox) {
+        myCheckbox.checked = params.get('my') === 'true';
+    }
+}
+
+function updateUrlQueryParams() {
+    if (window.location.protocol === 'file:') return;
+
+    const params = new URLSearchParams();
+    params.set('page', String(currentPage));
+
+    if (currentSort && currentSort !== '-id') {
+        params.set('order', currentSort);
+    }
+
+    const filterQuery = buildQueryParams(false);
+    if (filterQuery) {
+        const filterParams = new URLSearchParams(filterQuery);
+        filterParams.forEach((value, key) => {
+            if (key !== 'page' && key !== 'sort') {
+                params.set(key, value);
+            }
+        });
+    }
+
+    const newUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+    window.history.replaceState({}, '', newUrl);
+}
+
 const loginView = document.getElementById('login-view');
 const activateView = document.getElementById('activate-view');
 const crmView = document.getElementById('crm-view');
@@ -17,23 +81,38 @@ const loginError = document.getElementById('login-error');
 const activateForm = document.getElementById('activate-form');
 const activateMsg = document.getElementById('activate-msg');
 
+function getActivationTokenFromUrl() {
+    const queryToken = new URLSearchParams(window.location.search).get('token');
+    if (queryToken) return queryToken.trim();
+
+    const hash = window.location.hash || '';
+    const match = hash.match(/^#activate\/(.+)$/);
+    return match ? decodeURIComponent(match[1]).trim() : '';
+}
+
 function showLogin(errorText = '') {
     loginView.classList.remove('hidden');
     activateView.classList.add('hidden');
     crmView.classList.add('hidden');
     if (errorText) {
         loginError.textContent = errorText;
-        loginError.classList.remove('hidden');
+        loginError.className = 'error-msg';
     } else {
         loginError.classList.add('hidden');
     }
 }
 
-function showActivate() {
+function showActivate(prefilledToken = '') {
     loginView.classList.add('hidden');
     activateView.classList.remove('hidden');
     crmView.classList.add('hidden');
-    activateMsg.classList.add('hidden');
+    activateMsg.className = 'error-msg hidden';
+
+    const tokenInput = document.getElementById('activate-token');
+    const tokenFromUrl = prefilledToken || getActivationTokenFromUrl();
+    if (tokenInput && tokenFromUrl) {
+        tokenInput.value = tokenFromUrl;
+    }
 }
 
 function showCRM() {
@@ -45,9 +124,13 @@ function showCRM() {
     crmView.classList.remove('hidden');
 
     document.getElementById('current-user-info').textContent =
-        `${user.name} ${user.surname} (${user.role})`;
+        `${user.name || ''} ${user.surname || ''}`.trim();
 
-    showOrdersPage();
+    if (window.location.hash === '#admin' && user.role === 'ADMIN') {
+        showAdminPage();
+    } else {
+        showOrdersPage();
+    }
 }
 
 function showOrdersPage() {
@@ -56,6 +139,7 @@ function showOrdersPage() {
     adminPage.classList.add('hidden');
     document.getElementById('btn-back-orders').classList.add('hidden');
     document.getElementById('btn-admin-panel').classList.toggle('hidden', user?.role !== 'ADMIN');
+    window.location.hash = '';
     loadGroups();
     loadOrders();
 }
@@ -65,10 +149,10 @@ function showAdminPage() {
     adminPage.classList.remove('hidden');
     document.getElementById('btn-admin-panel').classList.add('hidden');
     document.getElementById('btn-back-orders').classList.remove('hidden');
+    window.location.hash = '#admin';
     loadAdminData();
 }
 
-// Навігація
 document.getElementById('go-to-activate').addEventListener('click', (e) => {
     e.preventDefault();
     showActivate();
@@ -80,7 +164,6 @@ document.getElementById('go-to-login').addEventListener('click', (e) => {
 document.getElementById('btn-admin-panel').addEventListener('click', showAdminPage);
 document.getElementById('btn-back-orders').addEventListener('click', showOrdersPage);
 
-// Логін
 loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     loginError.classList.add('hidden');
@@ -94,21 +177,36 @@ loginForm.addEventListener('submit', async (e) => {
             body: JSON.stringify({ email, password })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Невірний email або пароль');
+        if (!res.ok) throw new Error(data.message || 'Invalid email or password');
         saveAuth(data);
         showCRM();
     } catch (err) {
         loginError.textContent = err.message;
-        loginError.classList.remove('hidden');
+        loginError.className = 'error-msg';
     }
 });
 
-// Активація
 activateForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     activateMsg.className = 'error-msg hidden';
-    const token = document.getElementById('activate-token').value.trim();
+
+    const tokenInput = document.getElementById('activate-token');
+    const token = (tokenInput?.value || '').trim() || getActivationTokenFromUrl();
     const password = document.getElementById('activate-password').value;
+    const confirmEl = document.getElementById('activate-confirm-password');
+    const confirmPassword = confirmEl ? confirmEl.value : password;
+
+    if (!token) {
+        activateMsg.textContent = 'Activation token is missing in the link.';
+        activateMsg.className = 'error-msg';
+        return;
+    }
+
+    if (confirmEl && password !== confirmPassword) {
+        activateMsg.textContent = 'Passwords do not match.';
+        activateMsg.className = 'error-msg';
+        return;
+    }
 
     try {
         const res = await fetch(`${API_BASE}/auth/activate`, {
@@ -117,43 +215,40 @@ activateForm.addEventListener('submit', async (e) => {
             body: JSON.stringify({ token, password })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Помилка активації');
-        activateMsg.textContent = data.message || 'Пароль встановлено! Можете увійти.';
-        activateMsg.className = 'error-msg success-msg';
+        if (!res.ok) throw new Error(data.message || 'Activation failed');
+
         activateForm.reset();
+        if (window.location.protocol !== 'file:') {
+            window.history.replaceState({}, '', `${window.location.pathname}${window.location.search}`);
+        } else {
+            window.location.hash = '';
+        }
+        showLogin(data.message || 'Password set! You can now log in.');
+        loginError.className = 'error-msg success-msg';
     } catch (err) {
         activateMsg.textContent = err.message;
         activateMsg.className = 'error-msg';
     }
 });
 
-// Вихід
 document.getElementById('btn-logout').addEventListener('click', () => {
     clearAuth();
+    window.location.hash = '';
     showLogin();
 });
 
-// Закриття модалок
 document.querySelectorAll('[data-close]').forEach(btn => {
     btn.addEventListener('click', () => {
         document.getElementById(btn.dataset.close).classList.add('hidden');
     });
 });
 
-// Фільтри
 function buildQueryParams(includePage = true) {
     const params = new URLSearchParams();
     if (includePage) params.set('page', currentPage);
     if (currentSort) params.set('sort', currentSort);
 
-    const fields = {
-        name: 'f-name', surname: 'f-surname', email: 'f-email',
-        phone: 'f-phone', age: 'f-age', course: 'f-course',
-        courseFormat: 'f-format', courseType: 'f-type', status: 'f-status',
-        group: 'f-group', startDate: 'f-start-date', endDate: 'f-end-date'
-    };
-
-    Object.entries(fields).forEach(([key, id]) => {
+    Object.entries(FILTER_FIELD_MAP).forEach(([key, id]) => {
         const val = document.getElementById(id).value.trim();
         if (val) params.set(key, val);
     });
@@ -164,16 +259,16 @@ function buildQueryParams(includePage = true) {
     return params.toString();
 }
 
-// Завантаження груп (у фільтр і в datalist для модалки)
 async function loadGroups() {
     try {
         const groups = await apiRequest('/groups');
         const select = document.getElementById('f-group');
-        const datalist = document.getElementById('groups-datalist');
-        const currentVal = select.value;
+        const editSelect = document.getElementById('edit-group-select');
+        const urlGroup = new URLSearchParams(window.location.search).get('group');
+        const currentVal = select.value || urlGroup || '';
 
-        select.innerHTML = '<option value="">Усі групи</option>';
-        datalist.innerHTML = '';
+        select.innerHTML = '<option value="">all groups</option>';
+        if (editSelect) editSelect.innerHTML = '<option value="">—</option>';
 
         groups.forEach(g => {
             const opt = document.createElement('option');
@@ -181,32 +276,38 @@ async function loadGroups() {
             opt.textContent = g.name;
             select.appendChild(opt);
 
-            const dlOpt = document.createElement('option');
-            dlOpt.value = g.name;
-            datalist.appendChild(dlOpt);
+            if (editSelect) {
+                const eOpt = document.createElement('option');
+                eOpt.value = g.name;
+                eOpt.textContent = g.name;
+                editSelect.appendChild(eOpt);
+            }
         });
-        select.value = currentVal;
+
+        if (currentVal && Array.from(select.options).some(opt => opt.value === currentVal)) {
+            select.value = currentVal;
+        }
     } catch (err) {
-        console.error('Помилка завантаження груп:', err);
+        console.error('Error loading groups:', err);
     }
 }
 
-// Завантаження заявок
 async function loadOrders() {
     const tbody = document.getElementById('orders-tbody');
     const countEl = document.getElementById('orders-count');
-    countEl.textContent = 'Завантаження...';
+    countEl.textContent = 'Loading...';
+    updateUrlQueryParams();
 
     try {
         const data = await apiRequest(`/orders?${buildQueryParams(true)}`);
         loadedOrders = data.content || [];
         totalPages = Math.max(1, data.totalPages || 1);
 
-        countEl.textContent = `Знайдено заявок: ${data.totalElements ?? loadedOrders.length} | Сторінка ${currentPage} із ${totalPages}`;
+        countEl.textContent = `Orders found: ${data.totalElements ?? loadedOrders.length} | Page ${currentPage} of ${totalPages}`;
         renderOrders(loadedOrders);
         renderPagination();
     } catch (err) {
-        countEl.textContent = 'Помилка завантаження заявок';
+        countEl.textContent = 'Error loading orders';
         tbody.innerHTML = `<tr><td colspan="15" style="text-align:center;color:#b91c1c;">${err.message}</td></tr>`;
     }
 }
@@ -223,7 +324,7 @@ function getStatusClass(status) {
 function renderOrders(orders) {
     const tbody = document.getElementById('orders-tbody');
     if (orders.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="15" style="text-align:center;">Заявок не знайдено</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="15" style="text-align:center;">No orders found</td></tr>';
         return;
     }
 
@@ -256,29 +357,34 @@ function renderOrders(orders) {
         if (expandedOrderId === o.id) {
             const comments = (o.comments || []).map(c => `
                 <div class="comment-item">
-                    <div>${c.text}</div>
-                    <div class="comment-meta">${c.author || ''} • ${c.createdAt ? c.createdAt.substring(0, 16).replace('T', ' ') : ''}</div>
+                    <span class="comment-text">${c.text}</span>
+                    <span class="comment-meta">${c.author || ''} &nbsp; ${c.createdAt ? c.createdAt.substring(0, 10) : ''}</span>
                 </div>
-            `).join('') || '<p class="hint">Коментарів ще немає.</p>';
+            `).join('');
 
-            const canEdit = !o.manager || o.manager === user?.surname || user?.role === 'ADMIN';
+            const canEdit = !o.manager || o.manager === user?.surname || o.manager === user?.email;
+            const msgVal = o.msg ?? o.message ?? 'null';
+            const utmVal = o.utm || 'null';
 
             html += `
                 <tr class="details-row">
                     <td colspan="15">
                         <div class="details-wrapper">
+                            <div class="order-meta">
+                                <div>Message: ${msgVal}</div>
+                                <div>UTM: ${utmVal}</div>
+                            </div>
                             <div class="comments-block">
-                                <h4>Коментарі</h4>
-                                ${comments}
+                                ${comments ? `<div class="comments-list">${comments}</div>` : ''}
                                 ${canEdit ? `
                                     <form class="comment-form" data-order-id="${o.id}">
-                                        <input type="text" placeholder="Додати коментар..." required>
-                                        <button type="submit" class="btn-primary" style="width:auto;">Додати</button>
+                                        <input type="text" placeholder="Comment" required>
+                                        <button type="submit" class="btn-submit-comment">SUBMIT</button>
                                     </form>
-                                ` : '<p class="hint">Ви не можете коментувати чужу заявку.</p>'}
+                                ` : '<p class="hint">You cannot comment on another manager\'s order.</p>'}
                             </div>
                             <div class="order-actions">
-                                ${canEdit ? `<button class="btn-secondary btn-edit-order" data-order-id="${o.id}">Редагувати заявку</button>` : ''}
+                                ${canEdit ? `<button class="btn-edit-order" data-order-id="${o.id}">EDIT</button>` : ''}
                             </div>
                         </div>
                     </td>
@@ -289,7 +395,6 @@ function renderOrders(orders) {
 
     tbody.innerHTML = html;
 
-    // Клік по рядку — розкрити / згорнути
     tbody.querySelectorAll('.order-row').forEach(row => {
         row.addEventListener('click', () => {
             const id = row.dataset.id;
@@ -298,7 +403,6 @@ function renderOrders(orders) {
         });
     });
 
-    // Додавання коментаря
     tbody.querySelectorAll('.comment-form').forEach(form => {
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -318,7 +422,6 @@ function renderOrders(orders) {
         });
     });
 
-    // Відкриття модалки редагування
     tbody.querySelectorAll('.btn-edit-order').forEach(btn => {
         btn.addEventListener('click', () => {
             const order = loadedOrders.find(x => x.id === btn.dataset.orderId);
@@ -327,7 +430,53 @@ function renderOrders(orders) {
     });
 }
 
-// Модалка редагування заявки
+const groupSelectMode = document.getElementById('group-select-mode');
+const groupAddMode = document.getElementById('group-add-mode');
+const editGroupSelect = document.getElementById('edit-group-select');
+const editGroupNew = document.getElementById('edit-group-new');
+
+document.getElementById('btn-show-add-group').addEventListener('click', () => {
+    groupSelectMode.classList.add('hidden');
+    groupAddMode.classList.remove('hidden');
+    editGroupNew.value = '';
+    editGroupNew.focus();
+});
+
+document.getElementById('btn-back-select-group').addEventListener('click', () => {
+    groupAddMode.classList.add('hidden');
+    groupSelectMode.classList.remove('hidden');
+});
+
+document.getElementById('btn-confirm-add-group').addEventListener('click', () => {
+    const newName = editGroupNew.value.trim();
+    const errEl = document.getElementById('edit-order-error');
+    errEl.classList.add('hidden');
+
+    if (!newName) {
+        errEl.textContent = 'Enter a group name.';
+        errEl.classList.remove('hidden');
+        return;
+    }
+
+    const exists = Array.from(editGroupSelect.options).some(
+        opt => opt.value.toLowerCase() === newName.toLowerCase()
+    );
+    if (exists) {
+        errEl.textContent = `Group "${newName}" already exists.`;
+        errEl.classList.remove('hidden');
+        return;
+    }
+
+    const opt = document.createElement('option');
+    opt.value = newName;
+    opt.textContent = newName;
+    editGroupSelect.appendChild(opt);
+    editGroupSelect.value = newName;
+
+    groupAddMode.classList.add('hidden');
+    groupSelectMode.classList.remove('hidden');
+});
+
 function openEditModal(o) {
     document.getElementById('edit-order-id').value = o.id;
     document.getElementById('edit-name').value = o.name || '';
@@ -338,10 +487,20 @@ function openEditModal(o) {
     document.getElementById('edit-course').value = o.course || '';
     document.getElementById('edit-format').value = o.courseFormat || '';
     document.getElementById('edit-type').value = o.courseType || '';
-    document.getElementById('edit-status').value = o.status || 'New';
+    document.getElementById('edit-status').value = o.status || '';
     document.getElementById('edit-sum').value = o.sum ?? '';
     document.getElementById('edit-already-paid').value = o.alreadyPaid ?? '';
-    document.getElementById('edit-group').value = o.group || '';
+
+    groupAddMode.classList.add('hidden');
+    groupSelectMode.classList.remove('hidden');
+    if (o.group && !Array.from(editGroupSelect.options).some(opt => opt.value === o.group)) {
+        const opt = document.createElement('option');
+        opt.value = o.group;
+        opt.textContent = o.group;
+        editGroupSelect.appendChild(opt);
+    }
+    editGroupSelect.value = o.group || '';
+
     document.getElementById('edit-order-error').classList.add('hidden');
     document.getElementById('edit-order-modal').classList.remove('hidden');
 }
@@ -352,19 +511,23 @@ document.getElementById('edit-order-form').addEventListener('submit', async (e) 
     const errEl = document.getElementById('edit-order-error');
     errEl.classList.add('hidden');
 
+    const groupVal = !groupAddMode.classList.contains('hidden')
+        ? editGroupNew.value.trim()
+        : editGroupSelect.value.trim();
+
     const payload = {
         name: document.getElementById('edit-name').value.trim() || null,
         surname: document.getElementById('edit-surname').value.trim() || null,
         email: document.getElementById('edit-email').value.trim() || null,
         phone: document.getElementById('edit-phone').value.trim() || null,
-        age: document.getElementById('edit-age').value ? Number(document.getElementById('edit-age').value) : null,
+        age: document.getElementById('edit-age').value !== '' ? Number(document.getElementById('edit-age').value) : null,
         course: document.getElementById('edit-course').value || null,
         courseFormat: document.getElementById('edit-format').value || null,
         courseType: document.getElementById('edit-type').value || null,
         status: document.getElementById('edit-status').value || null,
-        sum: document.getElementById('edit-sum').value ? Number(document.getElementById('edit-sum').value) : null,
-        alreadyPaid: document.getElementById('edit-already-paid').value ? Number(document.getElementById('edit-already-paid').value) : null,
-        group: document.getElementById('edit-group').value.trim() || null
+        sum: document.getElementById('edit-sum').value !== '' ? Number(document.getElementById('edit-sum').value) : null,
+        alreadyPaid: document.getElementById('edit-already-paid').value !== '' ? Number(document.getElementById('edit-already-paid').value) : null,
+        group: groupVal || null
     };
 
     try {
@@ -373,7 +536,7 @@ document.getElementById('edit-order-form').addEventListener('submit', async (e) 
             body: JSON.stringify(payload)
         });
         document.getElementById('edit-order-modal').classList.add('hidden');
-        loadGroups();
+        await loadGroups();
         loadOrders();
     } catch (err) {
         errEl.textContent = err.message;
@@ -381,16 +544,14 @@ document.getElementById('edit-order-form').addEventListener('submit', async (e) 
     }
 });
 
-// Пагінація
 function renderPagination() {
     const container = document.getElementById('pagination');
     container.innerHTML = '';
 
-    const addBtn = (label, page, disabled = false, active = false) => {
+    const addBtn = (label, page, active = false, isArrow = false) => {
         const btn = document.createElement('button');
-        btn.className = `page-btn${active ? ' active' : ''}`;
+        btn.className = `page-btn${active ? ' active' : ''}${isArrow ? ' page-btn-arrow' : ''}`;
         btn.textContent = label;
-        btn.disabled = disabled;
         btn.addEventListener('click', () => {
             currentPage = page;
             expandedOrderId = null;
@@ -406,23 +567,40 @@ function renderPagination() {
         container.appendChild(span);
     };
 
-    addBtn('<', currentPage - 1, currentPage <= 1);
-    const pages = [];
-    for (let i = 1; i <= totalPages; i++) {
-        if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
-            pages.push(i);
+    if (totalPages <= 8) {
+        if (currentPage > 1) addBtn('<', currentPage - 1, false, true);
+        for (let i = 1; i <= totalPages; i++) {
+            addBtn(String(i), i, i === currentPage);
+        }
+        if (currentPage < totalPages) addBtn('>', currentPage + 1, false, true);
+        return;
+    }
+
+    if (currentPage > 1) {
+        addBtn('<', currentPage - 1, false, true);
+    }
+
+    const half = Math.ceil(totalPages / 2);
+
+    if (currentPage <= half) {
+        for (let i = 1; i <= 7; i++) {
+            addBtn(String(i), i, i === currentPage);
+        }
+        addDots();
+        addBtn(String(totalPages), totalPages, totalPages === currentPage);
+    } else {
+        addBtn('1', 1, currentPage === 1);
+        addDots();
+        for (let i = totalPages - 6; i <= totalPages; i++) {
+            addBtn(String(i), i, i === currentPage);
         }
     }
-    let prev = 0;
-    pages.forEach(p => {
-        if (p - prev > 1) addDots();
-        addBtn(String(p), p, false, p === currentPage);
-        prev = p;
-    });
-    addBtn('>', currentPage + 1, currentPage >= totalPages);
+
+    if (currentPage < totalPages) {
+        addBtn('>', currentPage + 1, false, true);
+    }
 }
 
-// Сортування
 document.querySelectorAll('th[data-sort]').forEach(th => {
     th.addEventListener('click', () => {
         const field = th.dataset.sort;
@@ -432,7 +610,6 @@ document.querySelectorAll('th[data-sort]').forEach(th => {
     });
 });
 
-// Реактивні фільтри
 document.querySelectorAll('.filters-grid input, .filters-grid select, #f-my').forEach(el => {
     const eventName = el.tagName === 'INPUT' && el.type === 'text' ? 'input' : 'change';
     el.addEventListener(eventName, () => {
@@ -442,6 +619,10 @@ document.querySelectorAll('.filters-grid input, .filters-grid select, #f-my').fo
             loadOrders();
         }, 300);
     });
+});
+
+document.getElementById('btn-refresh-orders')?.addEventListener('click', () => {
+    loadOrders();
 });
 
 document.getElementById('btn-reset-filters').addEventListener('click', () => {
@@ -460,7 +641,145 @@ document.getElementById('btn-export-excel').addEventListener('click', async () =
     }
 });
 
-// --- АДМІН-ПАНЕЛЬ ---
+// --- ADMIN PANEL ---
+const MANAGERS_PAGE_SIZE = 6;
+let allManagers = [];
+let managersCurrentPage = 1;
+
+function formatManagerDate(val) {
+    if (!val) return 'null';
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return String(val);
+    return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+}
+
+function renderManagersPage() {
+    const listEl = document.getElementById('managers-list');
+    const pagEl = document.getElementById('managers-pagination');
+
+    const sorted = [...allManagers].sort((a, b) => {
+        const aNum = Number(a.id);
+        const bNum = Number(b.id);
+        if (!isNaN(aNum) && !isNaN(bNum)) return bNum - aNum;
+        return String(b.id || '').localeCompare(String(a.id || ''));
+    });
+
+    const totalManagerPages = Math.max(1, Math.ceil(sorted.length / MANAGERS_PAGE_SIZE));
+    if (managersCurrentPage > totalManagerPages) managersCurrentPage = totalManagerPages;
+
+    const start = (managersCurrentPage - 1) * MANAGERS_PAGE_SIZE;
+    const pageManagers = sorted.slice(start, start + MANAGERS_PAGE_SIZE);
+
+    listEl.innerHTML = pageManagers.map(m => {
+        const st = m.statistic || {};
+        const isActive = Boolean(m.active ?? m.is_active);
+        const isBanned = Boolean(m.banned);
+        const lastLogin = m.lastLogin ?? m.last_login ?? null;
+
+        return `
+            <div class="manager-card" data-id="${m.id}">
+                <h3>${m.name || ''} ${m.surname || ''}</h3>
+                <div class="manager-email">${m.email || ''}</div>
+
+                <div class="manager-meta-list">
+                    <div><b>id:</b> ${m.id ?? 'null'}</div>
+                    <div><b>email:</b> ${m.email ?? 'null'}</div>
+                    <div><b>name:</b> ${m.name ?? 'null'}</div>
+                    <div><b>surname:</b> ${m.surname ?? 'null'}</div>
+                    <div><b>is_active:</b> ${isActive}</div>
+                    <div><b>last_login:</b> ${formatManagerDate(lastLogin)}</div>
+                </div>
+
+                <div class="manager-stats-col">
+                    <div><b>total:</b> ${st.total ?? 0}</div>
+                    <div class="manager-stats-line">
+                        In work: <b>${st['In work'] ?? 0}</b> |
+                        Agree: <b>${st.Agree ?? 0}</b> |
+                        Disagree: <b>${st.Disagree ?? 0}</b> |
+                        Dubbing: <b>${st.Dubbing ?? 0}</b> |
+                        New: <b>${st.New ?? 0}</b>
+                    </div>
+                    <div class="manager-badges">
+                        <span class="${isActive ? 'badge-active' : 'badge-pending'}">${isActive ? 'Active' : 'Pending activation'}</span>
+                        ${isBanned ? '<span class="badge-banned">Banned</span>' : ''}
+                    </div>
+                    <div class="token-output"></div>
+                </div>
+
+                <div class="manager-actions">
+                    <button class="btn-admin-action btn-gen-token" data-id="${m.id}">
+                        ${isActive ? 'RECOVERY PASSWORD' : 'ACTIVATE'}
+                    </button>
+                    <button class="btn-admin-action btn-toggle-ban" data-id="${m.id}" data-action="ban" ${isBanned ? 'disabled style="opacity:.55"' : ''}>
+                        BAN
+                    </button>
+                    <button class="btn-admin-action btn-toggle-ban" data-id="${m.id}" data-action="unban" ${!isBanned ? 'disabled style="opacity:.55"' : ''}>
+                        UNBAN
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    listEl.querySelectorAll('.btn-gen-token').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            try {
+                const res = await apiRequest(`/admin/managers/${btn.dataset.id}/activate-token`, { method: 'POST' });
+                const token = res.token || res.activationToken || '';
+                const basePath = `${window.location.origin}${window.location.pathname}`;
+                const link = token ? `${basePath}#activate/${encodeURIComponent(token)}` : JSON.stringify(res);
+
+                let copied = false;
+                if (token && navigator.clipboard?.writeText) {
+                    try {
+                        await navigator.clipboard.writeText(link);
+                        copied = true;
+                    } catch (_) {
+                        copied = false;
+                    }
+                }
+
+                const card = btn.closest('.manager-card');
+                card.querySelector('.token-output').innerHTML = `
+                    <div class="token-box">
+                        <b>Link (30 min):</b> <a href="${link}">${link}</a>
+                        <div>${copied ? 'Copied to clipboard.' : 'Copy the link manually.'}</div>
+                    </div>
+                `;
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+    });
+
+    listEl.querySelectorAll('.btn-toggle-ban').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const endpoint = btn.dataset.action;
+            try {
+                await apiRequest(`/admin/managers/${btn.dataset.id}/${endpoint}`, { method: 'PATCH' });
+                await loadAdminData();
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+    });
+
+    if (!pagEl) return;
+    pagEl.innerHTML = '';
+    if (totalManagerPages <= 1) return;
+
+    for (let i = 1; i <= totalManagerPages; i++) {
+        const btn = document.createElement('button');
+        btn.className = `page-btn${i === managersCurrentPage ? ' active' : ''}`;
+        btn.textContent = String(i);
+        btn.addEventListener('click', () => {
+            managersCurrentPage = i;
+            renderManagersPage();
+        });
+        pagEl.appendChild(btn);
+    }
+}
+
 async function loadAdminData() {
     try {
         const [stats, managers] = await Promise.all([
@@ -477,62 +796,10 @@ async function loadAdminData() {
             </div>
         `).join('');
 
-        const listEl = document.getElementById('managers-list');
-        listEl.innerHTML = managers.map(m => {
-            const st = m.stats || {};
-            return `
-                <div class="manager-card" data-id="${m.id}">
-                    <h3>${m.name} ${m.surname}</h3>
-                    <div class="manager-email">${m.email}</div>
-                    <div class="manager-badges">
-                        <span class="${m.active ? 'badge-active' : 'badge-pending'}">${m.active ? 'Активний' : 'Очікує активації'}</span>
-                        ${m.banned ? '<span class="badge-banned">Заблокований</span>' : ''}
-                    </div>
-                    <div class="manager-stats-line">
-                        Всього: <b>${st.total ?? 0}</b> |
-                        In work: <b>${st['In work'] ?? 0}</b> |
-                        Agree: <b>${st.Agree ?? 0}</b> |
-                        Disagree: <b>${st.Disagree ?? 0}</b> |
-                        Dubbing: <b>${st.Dubbing ?? 0}</b>
-                    </div>
-                    <div class="manager-actions">
-                        <button class="btn-secondary btn-gen-token" data-id="${m.id}">Токен активації</button>
-                        <button class="btn-danger-outline btn-toggle-ban" data-id="${m.id}" data-banned="${m.banned}">
-                            ${m.banned ? 'Розблокувати' : 'Заблокувати'}
-                        </button>
-                    </div>
-                    <div class="token-output"></div>
-                </div>
-            `;
-        }).join('');
-
-        listEl.querySelectorAll('.btn-gen-token').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                try {
-                    const res = await apiRequest(`/admin/managers/${btn.dataset.id}/activate-token`, { method: 'POST' });
-                    const card = btn.closest('.manager-card');
-                    card.querySelector('.token-output').innerHTML =
-                        `<div class="token-box"><b>Токен:</b> ${res.token || res.activationToken || JSON.stringify(res)}</div>`;
-                } catch (err) {
-                    alert(err.message);
-                }
-            });
-        });
-
-        listEl.querySelectorAll('.btn-toggle-ban').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const isBanned = btn.dataset.banned === 'true';
-                const endpoint = isBanned ? 'unban' : 'ban';
-                try {
-                    await apiRequest(`/admin/managers/${btn.dataset.id}/${endpoint}`, { method: 'PATCH' });
-                    loadAdminData();
-                } catch (err) {
-                    alert(err.message);
-                }
-            });
-        });
+        allManagers = Array.isArray(managers) ? managers : (managers?.content || []);
+        renderManagersPage();
     } catch (err) {
-        alert('Помилка завантаження адмін-панелі: ' + err.message);
+        alert('Error loading admin panel: ' + err.message);
     }
 }
 
@@ -558,17 +825,29 @@ document.getElementById('create-manager-form').addEventListener('submit', async 
             method: 'POST',
             body: JSON.stringify(payload)
         });
-        msgEl.textContent = 'Менеджера створено! Тепер згенеруйте для нього токен активації.';
+        msgEl.textContent = 'Manager created! Now generate an activation token.';
         msgEl.className = 'error-msg success-msg';
-        loadAdminData();
+        managersCurrentPage = 1;
+        await loadAdminData();
+        document.getElementById('create-manager-modal').classList.add('hidden');
     } catch (err) {
         msgEl.textContent = err.message;
         msgEl.className = 'error-msg';
     }
 });
 
-// Старт додатку
-if (getToken() && getUser()) {
+window.addEventListener('hashchange', () => {
+    if (getActivationTokenFromUrl()) {
+        showActivate();
+    } else if (window.location.hash === '#admin' && getToken() && getUser()?.role === 'ADMIN') {
+        showAdminPage();
+    }
+});
+
+readQueryParamsFromUrl();
+if (getActivationTokenFromUrl()) {
+    showActivate();
+} else if (getToken() && getUser()) {
     showCRM();
 } else {
     showLogin();
