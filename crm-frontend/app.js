@@ -295,7 +295,7 @@ async function loadGroups() {
 async function loadOrders() {
     const tbody = document.getElementById('orders-tbody');
     const countEl = document.getElementById('orders-count');
-    countEl.textContent = 'Loading...';
+    if (countEl) countEl.textContent = 'Loading...';
     updateUrlQueryParams();
 
     try {
@@ -303,11 +303,13 @@ async function loadOrders() {
         loadedOrders = data.content || [];
         totalPages = Math.max(1, data.totalPages || 1);
 
-        countEl.textContent = `Orders found: ${data.totalElements ?? loadedOrders.length} | Page ${currentPage} of ${totalPages}`;
+        if (countEl) {
+            countEl.textContent = `Orders found: ${data.totalElements ?? loadedOrders.length} | Page ${currentPage} of ${totalPages}`;
+        }
         renderOrders(loadedOrders);
         renderPagination();
     } catch (err) {
-        countEl.textContent = 'Error loading orders';
+        if (countEl) countEl.textContent = 'Error loading orders';
         tbody.innerHTML = `<tr><td colspan="15" style="text-align:center;color:#b91c1c;">${err.message}</td></tr>`;
     }
 }
@@ -544,15 +546,43 @@ document.getElementById('edit-order-form').addEventListener('submit', async (e) 
     }
 });
 
+function getPaginationItems(currentPage, totalPages, delta = 2) {
+    if (totalPages <= 1) return [1];
+
+    const range = [];
+    const left = Math.max(2, currentPage - delta);
+    const right = Math.min(totalPages - 1, currentPage + delta);
+
+    range.push(1);
+
+    if (left > 2) {
+        range.push('...');
+    }
+
+    for (let i = left; i <= right; i++) {
+        range.push(i);
+    }
+
+    if (right < totalPages - 1) {
+        range.push('...');
+    }
+
+    range.push(totalPages);
+
+    return range;
+}
+
 function renderPagination() {
     const container = document.getElementById('pagination');
     container.innerHTML = '';
 
-    const addBtn = (label, page, active = false, isArrow = false) => {
+    const addBtn = (label, page, active = false, isArrow = false, disabled = false) => {
         const btn = document.createElement('button');
         btn.className = `page-btn${active ? ' active' : ''}${isArrow ? ' page-btn-arrow' : ''}`;
         btn.textContent = label;
+        btn.disabled = disabled;
         btn.addEventListener('click', () => {
+            if (page === currentPage || page < 1 || page > totalPages) return;
             currentPage = page;
             expandedOrderId = null;
             loadOrders();
@@ -567,37 +597,21 @@ function renderPagination() {
         container.appendChild(span);
     };
 
-    if (totalPages <= 8) {
-        if (currentPage > 1) addBtn('<', currentPage - 1, false, true);
-        for (let i = 1; i <= totalPages; i++) {
-            addBtn(String(i), i, i === currentPage);
-        }
-        if (currentPage < totalPages) addBtn('>', currentPage + 1, false, true);
-        return;
+    if (totalPages > 1) {
+        addBtn('<', currentPage - 1, false, true, currentPage === 1);
     }
 
-    if (currentPage > 1) {
-        addBtn('<', currentPage - 1, false, true);
-    }
-
-    const half = Math.ceil(totalPages / 2);
-
-    if (currentPage <= half) {
-        for (let i = 1; i <= 7; i++) {
-            addBtn(String(i), i, i === currentPage);
+    const items = getPaginationItems(currentPage, totalPages, 2);
+    items.forEach(item => {
+        if (item === '...') {
+            addDots();
+        } else {
+            addBtn(String(item), item, item === currentPage);
         }
-        addDots();
-        addBtn(String(totalPages), totalPages, totalPages === currentPage);
-    } else {
-        addBtn('1', 1, currentPage === 1);
-        addDots();
-        for (let i = totalPages - 6; i <= totalPages; i++) {
-            addBtn(String(i), i, i === currentPage);
-        }
-    }
+    });
 
-    if (currentPage < totalPages) {
-        addBtn('>', currentPage + 1, false, true);
+    if (totalPages > 1) {
+        addBtn('>', currentPage + 1, false, true, currentPage === totalPages);
     }
 }
 
