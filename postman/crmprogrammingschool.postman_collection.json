@@ -1,37 +1,39 @@
 {
   "info": {
-    "_postman_id": "8b66bb60-19ec-48f6-bb41-b06847f0fd25",
+    "_postman_id": "04fb4ae3-59bb-4626-b9db-2e1393a2bbe5",
     "name": "crmprogrammingschool",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "57615361"
   },
   "item": [
     {
-      "name": "Login - Admin",
+      "name": "1. Login - Admin",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
               "const res = pm.response.json();",
               "const token = res.token || res.accessToken || res.jwt;",
-              "",
-              "if (token) {",
-              "    pm.collectionVariables.set(\"token\", token);",
-              "    console.log(\"Token saved:\", token);",
-              "}",
-              ""
+              "pm.expect(token, \"JWT token missing\").to.be.a(\"string\").and.not.empty;",
+              "pm.collectionVariables.set(\"token\", token);"
             ]
           }
         }
       ],
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "body": {
           "mode": "raw",
-          "raw": "{\r\n  \"email\": \"admin@gmail.com\",\r\n  \"password\": \"admin\"\r\n}",
+          "raw": "{\n  \"email\": \"admin@gmail.com\",\n  \"password\": \"admin\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -39,14 +41,11 @@
           }
         },
         "url": {
-          "raw": "http://localhost:5000/api/auth/login",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/auth/login",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "5000",
           "path": [
-            "api",
             "auth",
             "login"
           ]
@@ -55,14 +54,19 @@
       "response": []
     },
     {
-      "name": "Orders",
+      "name": "2. Orders (Save first orderId)",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              ""
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+              "const res = pm.response.json();",
+              "const items = Array.isArray(res) ? res : (res.content || []);",
+              "if (items.length > 0 && items[0].id) {",
+              "  pm.collectionVariables.set(\"orderId\", items[0].id);",
+              "}"
             ]
           }
         }
@@ -81,22 +85,40 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "http://localhost:5000/api/orders",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/orders?page=1&sort=-id",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "5000",
           "path": [
-            "api",
             "orders"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "sort",
+              "value": "-id"
+            }
           ]
         }
       },
       "response": []
     },
     {
-      "name": "Orders Filtered",
+      "name": "3. Orders Filtered",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
       "request": {
         "auth": {
           "type": "bearer",
@@ -111,14 +133,11 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "http://localhost:5000/api/orders?page=1&sort=-id&status=Agree",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/orders?page=1&sort=-id&status=Agree",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "5000",
           "path": [
-            "api",
             "orders"
           ],
           "query": [
@@ -140,7 +159,27 @@
       "response": []
     },
     {
-      "name": "Groups",
+      "name": "4. Create Group",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"groupName\", \"e2e-\" + Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200 or 201\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+            ]
+          }
+        }
+      ],
       "request": {
         "auth": {
           "type": "bearer",
@@ -153,10 +192,15 @@
           ]
         },
         "method": "POST",
-        "header": [],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "body": {
           "mode": "raw",
-          "raw": "{\"name\": \"feb-2027\"}",
+          "raw": "{\n  \"name\": \"{{groupName}}\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -164,14 +208,11 @@
           }
         },
         "url": {
-          "raw": "http://localhost:5000/api/groups",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/groups",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "5000",
           "path": [
-            "api",
             "groups"
           ]
         }
@@ -179,88 +220,18 @@
       "response": []
     },
     {
-      "name": "Add Order Comment",
-      "request": {
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "{{token}}",
-              "type": "string"
-            }
-          ]
-        },
-        "method": "POST",
-        "header": [],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"text\": \"Передзвонити після 19:00\"}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
+      "name": "5. All Groups",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+            ]
           }
-        },
-        "url": {
-          "raw": "http://localhost:5000/api/orders/6b1fbbd884e3362923faef52/comments",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "5000",
-          "path": [
-            "api",
-            "orders",
-            "6b1fbbd884e3362923faef52",
-            "comments"
-          ]
         }
-      },
-      "response": []
-    },
-    {
-      "name": "Update Order",
-      "request": {
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "{{token}}",
-              "type": "string"
-            }
-          ]
-        },
-        "method": "PATCH",
-        "header": [],
-        "body": {
-          "mode": "raw",
-          "raw": "{\r\n  \"status\": \"Agree\",\r\n  \"group\": \"dec-2026\",\r\n  \"sum\": 5000,\r\n  \"alreadyPaid\": 3000\r\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "http://localhost:5000/api/orders/6b1fbbd884e3362923faef52",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "5000",
-          "path": [
-            "api",
-            "orders",
-            "6b1fbbd884e3362923faef52"
-          ]
-        }
-      },
-      "response": []
-    },
-    {
-      "name": "Statistics",
+      ],
       "request": {
         "auth": {
           "type": "bearer",
@@ -275,14 +246,156 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "http://localhost:5000/api/admin/statistics",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/groups",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "5000",
           "path": [
-            "api",
+            "groups"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "6. Add Order Comment",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200 or 201\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"E2E smoke comment\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/orders/{{orderId}}/comments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "orders",
+            "{{orderId}}",
+            "comments"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "7. Update Order",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"Agree\",\n  \"group\": \"{{groupName}}\",\n  \"sum\": 5000,\n  \"alreadyPaid\": 3000\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/orders/{{orderId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "orders",
+            "{{orderId}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "8. Statistics",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/statistics",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
             "admin",
             "statistics"
           ]
@@ -291,7 +404,31 @@
       "response": []
     },
     {
-      "name": "Create Manager",
+      "name": "9. Create Manager",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"managerEmail\", \"manager.e2e.\" + Date.now() + \"@gmail.com\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200 or 201\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+              "const res = pm.response.json();",
+              "if (res && res.id) {",
+              "  pm.collectionVariables.set(\"managerId\", res.id);",
+              "}"
+            ]
+          }
+        }
+      ],
       "request": {
         "auth": {
           "type": "bearer",
@@ -304,10 +441,15 @@
           ]
         },
         "method": "POST",
-        "header": [],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "body": {
           "mode": "raw",
-          "raw": "{\r\n  \"email\": \"super@gmail.com\",\r\n  \"name\": \"Октен\",\r\n  \"surname\": \"Школа\"\r\n}",
+          "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"name\": \"Test\",\n  \"surname\": \"Manager\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -315,14 +457,11 @@
           }
         },
         "url": {
-          "raw": "http://localhost:5000/api/admin/managers",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/admin/managers",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "5000",
           "path": [
-            "api",
             "admin",
             "managers"
           ]
@@ -331,7 +470,25 @@
       "response": []
     },
     {
-      "name": "Get All Managers",
+      "name": "10. Get All Managers",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+              "const res = pm.response.json();",
+              "const list = Array.isArray(res) ? res : (res.content || []);",
+              "const email = pm.collectionVariables.get(\"managerEmail\");",
+              "const found = list.find(m => m.email === email) || list[0];",
+              "if (found && found.id) {",
+              "  pm.collectionVariables.set(\"managerId\", found.id);",
+              "}"
+            ]
+          }
+        }
+      ],
       "request": {
         "auth": {
           "type": "bearer",
@@ -346,14 +503,11 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "http://localhost:5000/api/admin/managers",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/admin/managers",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "5000",
           "path": [
-            "api",
             "admin",
             "managers"
           ]
@@ -362,13 +516,75 @@
       "response": []
     },
     {
-      "name": "Activate Manager Account",
+      "name": "11. Generate Activation Token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+              "const res = pm.response.json();",
+              "const token = res.token || res.activationToken || \"\";",
+              "if (token) {",
+              "  pm.collectionVariables.set(\"activationToken\", token);",
+              "}"
+            ]
+          }
+        }
+      ],
       "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
         "method": "POST",
         "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/managers/{{managerId}}/activate-token",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "managers",
+            "{{managerId}}",
+            "activate-token"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12. Activate Manager Account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"token\": \"2bc991ff-ea4a-4656-ba3b-c25efd28c1d5\",\n  \"password\": \"user123\"\n}",
+          "raw": "{\n  \"token\": \"{{activationToken}}\",\n  \"password\": \"user123\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -376,14 +592,11 @@
           }
         },
         "url": {
-          "raw": "http://localhost:5000/api/auth/activate",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/auth/activate",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "5000",
           "path": [
-            "api",
             "auth",
             "activate"
           ]
@@ -392,40 +605,18 @@
       "response": []
     },
     {
-      "name": "Generate Activation Token",
-      "request": {
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "{{token}}",
-              "type": "string"
-            }
-          ]
-        },
-        "method": "POST",
-        "header": [],
-        "url": {
-          "raw": "http://localhost:5000/api/admin/managers/6b32bc4205f4406b93489106/activate-token",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "5000",
-          "path": [
-            "api",
-            "admin",
-            "managers",
-            "6b32bc4205f4406b93489106",
-            "activate-token"
-          ]
+      "name": "13. Ban Manager",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
         }
-      },
-      "response": []
-    },
-    {
-      "name": "Ban Manager",
+      ],
       "request": {
         "auth": {
           "type": "bearer",
@@ -440,17 +631,14 @@
         "method": "PATCH",
         "header": [],
         "url": {
-          "raw": "http://localhost:5000/api/admin/managers/6b32bc4205f4406b93489106/ban",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/admin/managers/{{managerId}}/ban",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "5000",
           "path": [
-            "api",
             "admin",
             "managers",
-            "6b32bc4205f4406b93489106",
+            "{{managerId}}",
             "ban"
           ]
         }
@@ -458,7 +646,18 @@
       "response": []
     },
     {
-      "name": "Unban Manager",
+      "name": "14. Unban Manager",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
       "request": {
         "auth": {
           "type": "bearer",
@@ -473,17 +672,14 @@
         "method": "PATCH",
         "header": [],
         "url": {
-          "raw": "http://localhost:5000/api/admin/managers/6b32bc4205f4406b93489106/unban",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/admin/managers/{{managerId}}/unban",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "5000",
           "path": [
-            "api",
             "admin",
             "managers",
-            "6b32bc4205f4406b93489106",
+            "{{managerId}}",
             "unban"
           ]
         }
@@ -491,31 +687,33 @@
       "response": []
     },
     {
-      "name": "Login - Manager",
+      "name": "15. Login - Manager",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
               "const res = pm.response.json();",
               "const token = res.token || res.accessToken || res.jwt;",
-              "",
-              "if (token) {",
-              "    pm.collectionVariables.set(\"token\", token);",
-              "    console.log(\"Token saved:\", token);",
-              "}",
-              ""
+              "pm.expect(token, \"JWT token missing\").to.be.a(\"string\").and.not.empty;",
+              "pm.collectionVariables.set(\"token\", token);"
             ]
           }
         }
       ],
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "body": {
           "mode": "raw",
-          "raw": "{\"email\": \"manager@gmail.com\", \"password\": \"user123\"}",
+          "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"user123\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -523,14 +721,11 @@
           }
         },
         "url": {
-          "raw": "http://localhost:5000/api/auth/login",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/auth/login",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "5000",
           "path": [
-            "api",
             "auth",
             "login"
           ]
@@ -539,7 +734,18 @@
       "response": []
     },
     {
-      "name": "Excel",
+      "name": "16. Excel",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
       "request": {
         "auth": {
           "type": "bearer",
@@ -554,46 +760,13 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "http://localhost:5000/api/orders/excel",
-          "protocol": "http",
+          "raw": "{{baseUrl}}/orders/excel",
           "host": [
-            "localhost"
+            "{{baseUrl}}"
           ],
-          "port": "5000",
           "path": [
-            "api",
             "orders",
             "excel"
-          ]
-        }
-      },
-      "response": []
-    },
-    {
-      "name": "All Groups",
-      "request": {
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "{{token}}",
-              "type": "string"
-            }
-          ]
-        },
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://localhost:5000/api/groups",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "5000",
-          "path": [
-            "api",
-            "groups"
           ]
         }
       },
@@ -602,28 +775,32 @@
   ],
   "variable": [
     {
-      "key": "json_web_token_0ugl",
-      "secret": true
-    },
-    {
-      "key": "json_web_token_03w7",
-      "secret": true
-    },
-    {
-      "key": "auth_secret_0lsg",
-      "secret": true
-    },
-    {
-      "key": "json_web_token_0lcl",
-      "secret": true
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
     },
     {
       "key": "token",
       "value": ""
     },
     {
-      "key": "json_web_token_094u",
-      "secret": true
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "groupName",
+      "value": ""
+    },
+    {
+      "key": "managerEmail",
+      "value": ""
+    },
+    {
+      "key": "managerId",
+      "value": ""
+    },
+    {
+      "key": "activationToken",
+      "value": ""
     }
   ]
 }
